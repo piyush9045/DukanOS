@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+{% block title %}Inventory{% endblock %}
+{% block content %}
+<div class="page-heading">
+    <div>
+        <span class="eyebrow">PRODUCT CATALOGUE</span>
+        <h1>Inventory</h1>
+        <p>Manage products, pricing and stock levels.</p>
+    </div>
+    <a class="btn primary" href="#add-product">＋ Add product</a>
+</div>
+
+<div class="stats-grid inventory-kpis">
+    <article class="stat-card">
+        <div class="stat-top"><span>Products in catalogue</span><b class="stat-icon green">▦</b></div>
+        <strong>{{ total_products }}</strong>
+        <small>All saved products</small>
+    </article>
+    <article class="stat-card">
+        <div class="stat-top"><span>Low stock</span><b class="stat-icon amber">!</b></div>
+        <strong>{{ products|selectattr('is_low_stock')|list|length }}</strong>
+        <small>Based on current filter</small>
+    </article>
+</div>
+
+<section class="panel form-panel" id="add-product">
+    <div class="panel-head">
+        <div><h2>Add a product</h2><p>Enter product details and opening stock.</p></div>
+    </div>
+    <form class="form-grid" method="POST" action="{{ url_for('add_product') }}">
+        <label>Product name<input name="name" maxlength="100" required placeholder="e.g. Basmati Rice"></label>
+        <label>Category<input name="category" maxlength="50" placeholder="e.g. Grocery" required></label>
+        <label>Selling price (₹)<input type="number" name="price" min="0.01" step="0.01" required placeholder="0.00"></label>
+        <label>Available quantity<input type="number" name="quantity" min="0" step="0.01" value="0" required></label>
+        <label>Unit<select name="unit">{% for u in units %}<option value="{{ u }}" {% if u == 'Piece' %}selected{% endif %}>{{ u }}</option>{% endfor %}</select></label>
+        <label>Low-stock alert at<input type="number" name="low_stock_threshold" min="0" step="0.01" value="10" required></label>
+        <label>Expiry date <span class="optional">(optional)</span><input type="date" name="expiry_date"></label>
+        <div class="form-action"><button class="btn primary" type="submit">Save product</button></div>
+    </form>
+</section>
+
+<section class="panel">
+    <div class="panel-head inventory-toolbar">
+        <div><h2>Product catalogue <span class="count-pill">{{ products|length }}</span></h2><p>Search, filter and manage your store catalogue.</p></div>
+        <form class="search-form inventory-search" method="GET" action="{{ url_for('products') }}">
+            <input name="q" value="{{ search }}" placeholder="Search name or category...">
+            <select name="status" aria-label="Filter stock status">
+                <option value="all" {% if status == 'all' %}selected{% endif %}>All stock</option>
+                <option value="healthy" {% if status == 'healthy' %}selected{% endif %}>In stock</option>
+                <option value="low" {% if status == 'low' %}selected{% endif %}>Low stock</option>
+                <option value="out" {% if status == 'out' %}selected{% endif %}>Out of stock</option>
+            </select>
+            <button class="btn secondary" type="submit">Apply</button>
+        </form>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Available stock</th><th>Status</th><th>Expiry</th><th class="right">Actions</th></tr></thead>
+            <tbody>
+            {% for p in products %}
+                <tr>
+                    <td><strong>{{ p.name }}</strong><small class="subline">SKU-{{ '%04d'|format(p.id) }}</small></td>
+                    <td>{{ p.category }}</td>
+                    <td>₹{{ '%.2f'|format(p.price) }}</td>
+                    <td class="strong">{{ '%g'|format(p.quantity) }} {{ p.unit }}</td>
+                    <td><span class="badge {% if p.is_out_of_stock %}red{% elif p.is_low_stock %}yellow{% else %}green-badge{% endif %}">{{ 'Out of stock' if p.is_out_of_stock else ('Low stock' if p.is_low_stock else 'In stock') }}</span></td>
+                    <td>{{ p.expiry_date.strftime('%d %b %Y') if p.expiry_date else '—' }}</td>
+                    <td class="right actions">
+                        <a class="btn tiny secondary" href="{{ url_for('edit_product', product_id=p.id) }}">Edit</a>
+                        <form method="POST" action="{{ url_for('delete_product', product_id=p.id) }}" onsubmit="return confirm('Delete {{ p.name|e }}? Stock history will be retained.')">
+                            <button class="btn tiny danger-btn" type="submit">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+            {% else %}
+                <tr><td colspan="7"><div class="empty-state compact"><strong>No products found</strong><p>Try changing the search or filter, or add a product above.</p></div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

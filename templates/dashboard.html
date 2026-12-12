@@ -1,0 +1,375 @@
+{% extends 'base.html' %}
+
+{% block title %}Overview{% endblock %}
+
+{% block content %}
+
+<div class="page-heading">
+    <div>
+        <span class="eyebrow">YOUR STORE AT A GLANCE</span>
+        <h1>Overview</h1>
+        <p>Here's what's happening in your store today.</p>
+    </div>
+    <a class="btn primary" href="{{ url_for('billing') }}">＋ Create a bill</a>
+</div>
+
+<!-- DASHBOARD STAT CARDS -->
+
+<div class="stats-grid">
+
+    <article class="stat-card">
+        <div class="stat-top">
+            <span>Total products</span>
+            <b class="stat-icon green">▦</b>
+        </div>
+        <strong>{{ products|length }}</strong>
+        <small>Items in your inventory</small>
+    </article>
+
+    <article class="stat-card">
+        <div class="stat-top">
+            <span>Today's sales</span>
+            <b class="stat-icon blue">₹</b>
+        </div>
+        <strong>₹{{ '%.2f'|format(today_sales) }}</strong>
+        <small>Completed bills today</small>
+    </article>
+
+    <article class="stat-card">
+        <div class="stat-top">
+            <span>Monthly revenue</span>
+            <b class="stat-icon purple">↗</b>
+        </div>
+        <strong>₹{{ '%.2f'|format(month_sales) }}</strong>
+        <small>Current month</small>
+    </article>
+
+    <article class="stat-card">
+        <div class="stat-top">
+            <span>Inventory value</span>
+            <b class="stat-icon amber">◈</b>
+        </div>
+        <strong>₹{{ '%.2f'|format(stock_value) }}</strong>
+        <small>Based on current stock</small>
+    </article>
+
+</div>
+
+<!-- SALES OVERVIEW -->
+
+<section class="panel sales-overview">
+
+    <div class="sales-header">
+        <div>
+            <h2>Sales Overview</h2>
+            <p>Track your store's performance</p>
+        </div>
+
+        <form method="GET" action="{{ url_for('dashboard') }}">
+            <select name="period" onchange="this.form.submit()">
+                <option value="this_week" {% if chart_period == 'this_week' %}selected{% endif %}>
+                    This Week
+                </option>
+                <option value="last_week" {% if chart_period == 'last_week' %}selected{% endif %}>
+                    Last Week
+                </option>
+            </select>
+        </form>
+    </div>
+
+    <div class="sales-total">
+        ₹{{ '{:,.0f}'.format(chart_total) }}
+    </div>
+
+    <small class="sales-caption">
+        Total sales {{ 'this week' if chart_period == 'this_week' else 'last week' }}
+    </small>
+
+    <div class="sales-chart-container">
+        <canvas
+            id="salesChart"
+            data-labels='{{ chart_labels | tojson }}'
+            data-values='{{ chart_values | tojson }}'>
+        </canvas>
+    </div>
+
+</section>
+
+<!-- INVENTORY AND SALES CONTENT -->
+
+<div class="content-grid">
+
+    <!-- STOCK HEALTH -->
+
+    <section class="panel span-2">
+
+        <div class="panel-head">
+            <div>
+                <h2>Stock health</h2>
+                <p>Products that may need your attention</p>
+            </div>
+
+            <a class="text-link" href="{{ url_for('products') }}">
+                View inventory ↗
+            </a>
+        </div>
+
+        {% if low_stock %}
+
+        <div class="alert-list">
+
+            {% for p in low_stock[:6] %}
+
+            <div class="alert-row">
+
+                <span class="alert-symbol {% if p.is_out_of_stock %}danger{% endif %}">
+                    !
+                </span>
+
+                <div class="grow">
+                    <strong>{{ p.name }}</strong>
+                    <small>
+                        {{ p.category }} · Alert at {{ '%g'|format(p.low_stock_threshold) }} {{ p.unit }}
+                    </small>
+                </div>
+
+                <span class="qty">
+                    {{ '%g'|format(p.quantity) }} {{ p.unit }}
+                </span>
+
+                <span class="badge {% if p.is_out_of_stock %}red{% else %}yellow{% endif %}">
+                    {{ 'Out of stock' if p.is_out_of_stock else 'Low stock' }}
+                </span>
+
+            </div>
+
+            {% endfor %}
+
+        </div>
+
+        {% else %}
+
+        <div class="empty-state">
+            <div>✓</div>
+            <strong>Everything looks healthy</strong>
+            <p>No products are below their alert levels.</p>
+        </div>
+
+        {% endif %}
+
+    </section>
+
+    <!-- EXPIRY WATCH -->
+
+    <section class="panel">
+
+        <div class="panel-head">
+            <div>
+                <h2>Expiry watch</h2>
+                <p>Next 30 days</p>
+            </div>
+
+            <span class="mini-count">{{ expiring|length }}</span>
+        </div>
+
+        {% if expiring %}
+
+            {% for p in expiring[:5] %}
+
+            <div class="simple-row">
+                <div class="grow">
+                    <strong>{{ p.name }}</strong>
+                    <small>{{ p.expiry_date.strftime('%d %b %Y') }}</small>
+                </div>
+
+                <span class="badge red">Expiring</span>
+            </div>
+
+            {% endfor %}
+
+        {% else %}
+
+        <div class="empty-state compact">
+            <div>✓</div>
+            <strong>No expiry alerts</strong>
+            <p>Add expiry dates to track products.</p>
+        </div>
+
+        {% endif %}
+
+    </section>
+
+    <!-- RECENT SALES -->
+
+    <section class="panel span-3 recent-sales">
+
+        <div class="panel-head">
+            <div>
+                <h2>Recent Sales</h2>
+                <p>Your latest transactions</p>
+            </div>
+
+            <a class="text-link" href="{{ url_for('sales') }}">
+                View all sales ↗
+            </a>
+        </div>
+
+        {% if recent_sales %}
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Invoice</th>
+                        <th>Customer</th>
+                        <th>Date & Time</th>
+                        <th>Payment Method</th>
+                        <th class="right">Total Amount</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for s in recent_sales %}
+
+                    <tr>
+                        <td>
+                            <a class="table-link" href="{{ url_for('invoice', sale_id=s.id) }}">
+                                {{ s.invoice_no }}
+                            </a>
+                        </td>
+
+                        <td><strong>{{ s.customer_name }}</strong></td>
+
+                        <td>
+                            {{ s.created_at.strftime('%d %b, %I:%M %p') if s.created_at else '—' }}
+                        </td>
+
+                        <td>
+                            <span class="badge green-badge">
+                                {{ s.payment_method }}
+                            </span>
+                        </td>
+
+                        <td class="right strong">
+                            ₹{{ '%.2f'|format(s.total) }}
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% else %}
+
+        <div class="empty-state compact">
+            <div>₹</div>
+            <strong>No sales recorded yet</strong>
+            <p>Create your first bill to see sales activity here.</p>
+
+            <a class="btn secondary" href="{{ url_for('billing') }}">
+                Open billing
+            </a>
+        </div>
+
+        {% endif %}
+
+    </section>
+
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    const canvas = document.getElementById('salesChart');
+
+    if (!canvas || typeof Chart === 'undefined') {
+        return;
+    }
+
+    const labels = JSON.parse(canvas.dataset.labels);
+    const values = JSON.parse(canvas.dataset.values);
+
+    const ctx = canvas.getContext('2d');
+
+    const gradient = ctx.createLinearGradient(0, 0, 0, 250);
+    gradient.addColorStop(0, '#0b9f70');
+    gradient.addColorStop(1, '#a8e5cc');
+
+    new Chart(ctx, {
+        type: 'bar',
+
+        data: {
+            labels: labels,
+            datasets: [{
+                data: values,
+                backgroundColor: gradient,
+                borderRadius: 7,
+                borderSkipped: false,
+                barThickness: 28,
+                maxBarThickness: 38
+            }]
+        },
+
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+
+            plugins: {
+                legend: {
+                    display: false
+                },
+
+                tooltip: {
+                    backgroundColor: '#102c23',
+                    padding: 12,
+                    displayColors: false,
+
+                    callbacks: {
+                        label: function(context) {
+                            return 'Sales: ₹' +
+                                context.parsed.y.toLocaleString('en-IN');
+                        }
+                    }
+                }
+            },
+
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    display: false,
+                    grid: {
+                        display: false
+                    }
+                },
+
+                x: {
+                    grid: {
+                        display: false
+                    },
+
+                    border: {
+                        display: false
+                    },
+
+                    ticks: {
+                        color: '#89978f',
+                        font: {
+                            size: 10
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+});
+</script>
+
+{% endblock %}

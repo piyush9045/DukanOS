@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block title %}Sales{% endblock %}
+{% block content %}
+<div class="page-heading">
+    <div><span class="eyebrow">TRANSACTION REGISTER</span><h1>Sales</h1><p>Every completed bill, in one place.</p></div>
+    <div class="inline-actions">
+        <a class="btn secondary" href="{{ url_for('export_sales') }}">↓ Export CSV</a>
+        <a class="btn primary" href="{{ url_for('billing') }}">＋ New bill</a>
+    </div>
+</div>
+
+<div class="stats-grid sales-kpis">
+    <article class="stat-card">
+        <div class="stat-top"><span>All-time recorded sales</span><b class="stat-icon green">₹</b></div>
+        <strong>₹{{ '%.2f'|format(total) }}</strong>
+        <small>Across {{ sales|length }} matching transactions</small>
+    </article>
+    <article class="stat-card">
+        <div class="stat-top"><span>Filtered sales total</span><b class="stat-icon blue">↗</b></div>
+        <strong>₹{{ '%.2f'|format(filtered_total) }}</strong>
+        <small>{{ sales|length }} transactions in this view</small>
+    </article>
+</div>
+
+<section class="panel">
+    <div class="panel-head"><div><h2>Transaction register</h2><p>Search by invoice, customer or phone. Filter by payment and date.</p></div></div>
+    <form class="sales-filters" method="GET" action="{{ url_for('sales') }}">
+        <input name="q" value="{{ search }}" placeholder="Invoice, customer or phone">
+        <select name="payment">
+            <option value="all" {% if payment == 'all' %}selected{% endif %}>All payments</option>
+            {% for method in payment_methods %}<option value="{{ method }}" {% if payment == method %}selected{% endif %}>{{ method }}</option>{% endfor %}
+        </select>
+        <label>From<input type="date" name="start" value="{{ start_date }}"></label>
+        <label>To<input type="date" name="end" value="{{ end_date }}"></label>
+        <button class="btn secondary" type="submit">Filter</button>
+        <a class="btn tiny secondary" href="{{ url_for('sales') }}">Clear</a>
+    </form>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Invoice</th><th>Customer</th><th>Date</th><th>Payment</th><th class="right">Amount</th></tr></thead>
+            <tbody>
+            {% for s in sales %}
+                <tr>
+                    <td><a class="table-link" href="{{ url_for('invoice', sale_id=s.id) }}">{{ s.invoice_no }}</a></td>
+                    <td>{{ s.customer_name }}<small class="subline">{{ s.customer_phone or '' }}</small></td>
+                    <td>{{ s.created_at.strftime('%d %b %Y, %I:%M %p') if s.created_at else '—' }}</td>
+                    <td><span class="badge green-badge">{{ s.payment_method }}</span></td>
+                    <td class="right strong">₹{{ '%.2f'|format(s.total) }}</td>
+                </tr>
+            {% else %}
+                <tr><td colspan="5"><div class="empty-state"><strong>No matching sales</strong><p>Change your filters or create a new bill.</p><a class="btn primary" href="{{ url_for('billing') }}">Create a bill</a></div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

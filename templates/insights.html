@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block title %}Smart insights{% endblock %}
+{% block content %}
+<div class="page-heading">
+    <div><span class="eyebrow">DECISION SUPPORT</span><h1>Smart insights</h1><p>Practical stock suggestions based on your current inventory.</p></div>
+    <span class="badge purple-badge">Rule-based suggestions</span>
+</div>
+<div class="notice">
+    <strong>About these insights</strong>
+    <p>Recommendations use stock quantities, alert thresholds and expiry dates. They are rule-based decision aids, not predictions from a trained AI model.</p>
+</div>
+<div class="stats-grid insight-kpis">
+    <article class="stat-card"><div class="stat-top"><span>Out of stock</span><b class="stat-icon amber">!</b></div><strong>{{ out_count }}</strong><small>Products with zero stock</small></article>
+    <article class="stat-card"><div class="stat-top"><span>Expired products</span><b class="stat-icon purple">◷</b></div><strong>{{ expired_count }}</strong><small>Review these before selling</small></article>
+    <article class="stat-card"><div class="stat-top"><span>Restock suggestions</span><b class="stat-icon green">✧</b></div><strong>{{ suggestions|length }}</strong><small>Products at or below alert level</small></article>
+</div>
+<div class="content-grid">
+    <section class="panel span-2">
+        <div class="panel-head"><div><h2>Restock suggestions</h2><p>Prioritised by current stock risk.</p></div><span class="count-pill">{{ suggestions|length }}</span></div>
+        {% for s in suggestions %}
+        <div class="insight-row"><span class="insight-icon">✧</span><div class="grow"><strong>{{ s.name }}</strong><p>{{ s.message }}</p></div><span class="badge {{ 'red' if s.level == 'Critical' else 'yellow' }}">{{ s.level }}</span></div>
+        {% else %}
+        <div class="empty-state"><strong>Stock is in a good place</strong><p>No products currently need restocking.</p></div>
+        {% endfor %}
+    </section>
+    <section class="panel">
+        <div class="panel-head"><div><h2>Expiry watch</h2><p>Within the next 30 days, including expired stock.</p></div></div>
+        {% for p in expiring %}
+        <div class="simple-row">
+            <div class="grow"><strong>{{ p.name }}</strong><small>{{ p.expiry_date.strftime('%d %b %Y') }}</small></div>
+            <span class="badge {% if p.expiry_status == 'expired' %}red{% elif p.expiry_status == 'urgent' %}yellow{% else %}green-badge{% endif %}">{{ 'Expired' if p.expiry_status == 'expired' else ('Within 7 days' if p.expiry_status == 'urgent' else 'Upcoming') }}</span>
+        </div>
+        {% else %}
+        <div class="empty-state compact"><strong>No upcoming expiry dates</strong><p>Add dates in inventory to monitor them.</p></div>
+        {% endfor %}
+    </section>
+</div>
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% block title %}Suppliers{% endblock %}
+{% block content %}
+<div class="page-heading">
+    <div><span class="eyebrow">PARTNER DIRECTORY</span><h1>Suppliers</h1><p>Keep your supplier contacts organised.</p></div>
+</div>
+<div class="content-grid supplier-layout">
+    <section class="panel span-2">
+        <div class="panel-head"><div><h2>Supplier directory <span class="count-pill">{{ suppliers|length }}</span></h2><p>Saved supplier contacts.</p></div></div>
+        {% for s in suppliers %}
+        <div class="supplier-row supplier-card">
+            <div class="supplier-avatar">{{ s.name[:1]|upper }}</div>
+            <div class="grow">
+                <strong>{{ s.name }}</strong>
+                <small>{{ s.company or 'Independent supplier' }} · {{ s.phone or 'No phone added' }}</small>
+                {% if s.email %}<small>{{ s.email }}</small>{% endif %}
+                {% if s.notes %}<small>{{ s.notes }}</small>{% endif %}
+            </div>
+            <div class="actions">
+                <a class="btn tiny secondary" href="{{ url_for('edit_supplier', supplier_id=s.id) }}">Edit</a>
+                <form method="POST" action="{{ url_for('delete_supplier', supplier_id=s.id) }}" onsubmit="return confirm('Delete this supplier?')">
+                    <button class="btn tiny danger-btn" type="submit">Delete</button>
+                </form>
+            </div>
+        </div>
+        {% else %}
+        <div class="empty-state"><strong>No suppliers added</strong><p>Add your regular suppliers using the form.</p></div>
+        {% endfor %}
+    </section>
+    <section class="panel">
+        <div class="panel-head"><div><h2>Add supplier</h2><p>Contact information</p></div></div>
+        <form class="stack-form" method="POST">
+            <label>Supplier name<input name="name" maxlength="120" required placeholder="Business or person"></label>
+            <label>Company<input name="company" maxlength="120" placeholder="Company name"></label>
+            <label>Phone<input name="phone" maxlength="30" placeholder="Phone number"></label>
+            <label>Email<input name="email" type="email" maxlength="120" placeholder="Email address"></label>
+            <label>Notes<textarea name="notes" rows="3" maxlength="300" placeholder="Products supplied, terms..."></textarea></label>
+            <button class="btn primary full" type="submit">Save supplier</button>
+        </form>
+    </section>
+</div>
+{% endblock %}

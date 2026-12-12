@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+{% block title %}Billing / POS{% endblock %}
+{% block content %}
+<div class="page-heading">
+    <div><span class="eyebrow">POINT OF SALE</span><h1>New bill</h1><p>Create a customer invoice and update stock automatically.</p></div>
+    <a class="btn secondary" href="{{ url_for('sales') }}">View sales</a>
+</div>
+
+{% if products %}
+<form method="POST" class="billing-layout" id="bill-form">
+    <section class="panel bill-items-panel">
+        <div class="panel-head"><div><h2>Bill items</h2><p>Add products to this transaction. Stock availability is shown beside each item.</p></div><span class="count-pill">{{ products|length }} products available</span></div>
+        <div id="bill-items">
+            <div class="bill-line">
+                <select name="product_id[]" required class="product-select" aria-label="Select product">
+                    <option value="">Choose a product</option>
+                    {% for p in products %}
+                    <option value="{{ p.id }}" data-price="{{ p.price }}" data-stock="{{ p.quantity }}" data-unit="{{ p.unit }}">{{ p.name }} · ₹{{ '%.2f'|format(p.price) }} ({{ '%g'|format(p.quantity) }} {{ p.unit }})</option>
+                    {% endfor %}
+                </select>
+                <input type="number" name="quantity[]" min="0.01" step="0.01" value="1" required class="bill-qty" aria-label="Quantity">
+                <button type="button" class="remove-line" onclick="removeLine(this)" aria-label="Remove item">×</button>
+            </div>
+        </div>
+        <button type="button" class="btn secondary add-line" onclick="addLine()">＋ Add another item</button>
+        <div class="bill-helper">Tip: You can add multiple products to one invoice. The system checks total requested quantities before saving.</div>
+    </section>
+
+    <aside class="panel bill-summary">
+        <div class="bill-summary-title"><span class="eyebrow">CHECKOUT</span><h2>Customer & payment</h2></div>
+        <label>Customer name<input name="customer_name" maxlength="120" placeholder="Walk-in Customer"></label>
+        <label>Phone number<input name="customer_phone" maxlength="30" placeholder="Optional"></label>
+        <label>Payment method<select name="payment_method"><option>Cash</option><option>UPI</option><option>Card</option><option>Other</option></select></label>
+        <div class="summary-line"><span>Subtotal</span><strong id="subtotal">₹0.00</strong></div>
+        <label>Discount (₹)<input type="number" name="discount" min="0" step="0.01" value="0" id="discount"></label>
+        <div class="summary-total"><span>Total payable</span><strong id="total">₹0.00</strong></div>
+        <button class="btn primary full checkout-btn" type="submit">Complete sale →</button>
+        <small class="muted">Inventory updates only after the bill is saved successfully.</small>
+    </aside>
+</form>
+{% else %}
+<section class="panel empty-state inventory-empty">
+    <div>▦</div><strong>No products available for billing</strong>
+    <p>Add inventory with a quantity greater than zero before creating a bill.</p>
+    <a class="btn primary" href="{{ url_for('products') }}">Go to inventory</a>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const items = document.getElementById('bill-items');
+    if (!items) return;
+
+    const rows = () => [...items.querySelectorAll('.bill-line')];
+
+    function calculate() {
+        let subtotal = 0;
+        const requested = {};
+
+        rows().forEach((row) => {
+            const select = row.querySelector('.product-select');
+            const quantityInput = row.querySelector('.bill-qty');
+            const option = select.options[select.selectedIndex];
+            const productId = select.value;
+            const price = Number(option?.dataset.price || 0);
+            const stock = Number(option?.dataset.stock || 0);
+            const quantity = Number(quantityInput.value || 0);
+
+            quantityInput.max = stock || '';
+            quantityInput.setCustomValidity('');
+            if (productId) {
+                requested[productId] = (requested[productId] || 0) + quantity;
+                subtotal += price * quantity;
+            }
+        });
+
+        rows().forEach((row) => {
+            const select = row.querySelector('.product-select');
+            const quantityInput = row.querySelector('.bill-qty');
+            const option = select.options[select.selectedIndex];
+            if (select.value) {
+                const stock = Number(option.dataset.stock || 0);
+                const totalRequested = requested[select.value] || 0;
+                if (totalRequested > stock) {
+                    quantityInput.setCustomValidity('Combined quantity exceeds available stock (' + stock + ').');
+                }
+            }
+        });
+
+        const discount = Math.max(0, Number(document.getElementById('discount').value || 0));
+        document.getElementById('subtotal').textContent = '₹' + subtotal.toFixed(2);
+        document.getElementById('total').textContent = '₹' + Math.max(0, subtotal - discount).toFixed(2);
+        document.getElementById('discount').max = subtotal;
+    }
+
+    window.addLine = function () {
+        const clone = rows()[0].cloneNode(true);
+        clone.querySelector('select').value = '';
+        clone.querySelector('input').value = '1';
+        clone.querySelector('input').setCustomValidity('');
+        items.appendChild(clone);
+        calculate();
+    };
+
+    window.removeLine = function (button) {
+        if (rows().length > 1) button.closest('.bill-line').remove();
+        calculate();
+    };
+
+    document.addEventListener('change', (event) => {
+        if (event.target.matches('.product-select')) calculate();
+    });
+    document.addEventListener('input', (event) => {
+        if (event.target.matches('.bill-qty, #discount')) calculate();
+    });
+
+    document.getElementById('bill-form').addEventListener('submit', (event) => {
+        calculate();
+        if (!document.getElementById('bill-form').checkValidity()) {
+            event.preventDefault();
+            document.getElementById('bill-form').reportValidity();
+        }
+    });
+
+    calculate();
+})();
+</script>
+{% endblock %}

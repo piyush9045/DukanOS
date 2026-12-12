@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<div class="page-heading">
+    <div><span class="eyebrow">STORE PERFORMANCE</span><h1>Reports & analytics</h1><p>Understand revenue trends and your best-selling products.</p></div>
+    <a class="btn secondary" href="{{ url_for('export_sales') }}">↓ Export sales CSV</a>
+</div>
+
+<div class="stats-grid report-kpis">
+    <article class="stat-card">
+        <div class="stat-top"><span>This month's revenue</span><b class="stat-icon green">₹</b></div>
+        <strong>₹{{ '%.2f'|format(month_total) }}</strong>
+        <small>{{ month_count }} completed bills this month</small>
+    </article>
+    <article class="stat-card">
+        <div class="stat-top"><span>All-time revenue</span><b class="stat-icon blue">↗</b></div>
+        <strong>₹{{ '%.2f'|format(all_total) }}</strong>
+        <small>{{ all_count }} completed transactions</small>
+    </article>
+</div>
+
+<section class="panel report-chart-panel">
+    <div class="panel-head"><div><h2>Revenue trend</h2><p>Monthly recorded sales over the last six months.</p></div><span class="badge green-badge">Last 6 months</span></div>
+    <div class="report-chart-wrap">
+        <canvas id="revenueChart" data-labels='{{ monthly_labels|tojson }}' data-values='{{ monthly_values|tojson }}'></canvas>
+    </div>
+</section>
+
+<section class="panel">
+    <div class="panel-head"><div><h2>Top-selling products</h2><p>Ranked by recorded sales value.</p></div></div>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>#</th><th>Product</th><th>Quantity sold</th><th class="right">Sales value</th></tr></thead>
+            <tbody>
+            {% for row in top %}
+                <tr><td>{{ loop.index }}</td><td><strong>{{ row.product_name }}</strong></td><td>{{ '%g'|format(row.qty) }}</td><td class="right strong">₹{{ '%.2f'|format(row.revenue) }}</td></tr>
+            {% else %}
+                <tr><td colspan="4"><div class="empty-state"><strong>No sales data yet</strong><p>Complete a few bills to generate reports.</p></div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const canvas = document.getElementById('revenueChart');
+    if (!canvas || typeof Chart === 'undefined') return;
+    const labels = JSON.parse(canvas.dataset.labels);
+    const values = JSON.parse(canvas.dataset.values);
+    const ctx = canvas.getContext('2d');
+    const gradient = ctx.createLinearGradient(0, 0, 0, 240);
+    gradient.addColorStop(0, '#15966a');
+    gradient.addColorStop(1, '#d8f1e4');
+    new Chart(ctx, {
+        type: 'bar',
+        data: { labels, datasets: [{ data: values, backgroundColor: gradient, borderRadius: 8, borderSkipped: false, maxBarThickness: 54 }] },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false }, tooltip: { callbacks: { label: context => 'Revenue: ₹' + context.parsed.y.toLocaleString('en-IN') } } },
+            scales: {
+                y: { beginAtZero: true, ticks: { callback: value => '₹' + Number(value).toLocaleString('en-IN') }, grid: { color: '#edf2ee' } },
+                x: { grid: { display: false }, border: { display: false } }
+            }
+        }
+    });
+});
+</script>
+{% endblock %}

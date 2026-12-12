@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}Edit supplier{% endblock %}
+{% block content %}
+<div class="page-heading">
+    <div><span class="eyebrow">PARTNER DIRECTORY</span><h1>Edit supplier</h1><p>Update {{ supplier.name }}'s contact details.</p></div>
+    <a class="btn secondary" href="{{ url_for('suppliers') }}">← Back to suppliers</a>
+</div>
+<section class="panel form-panel narrow">
+    <form class="form-grid" method="POST">
+        <label>Supplier name<input name="name" maxlength="120" value="{{ supplier.name }}" required></label>
+        <label>Company<input name="company" maxlength="120" value="{{ supplier.company or '' }}"></label>
+        <label>Phone<input name="phone" maxlength="30" value="{{ supplier.phone or '' }}"></label>
+        <label>Email<input name="email" type="email" maxlength="120" value="{{ supplier.email or '' }}"></label>
+        <label class="full-field">Notes<textarea name="notes" rows="3" maxlength="300">{{ supplier.notes or '' }}</textarea></label>
+        <div class="form-action"><button class="btn primary" type="submit">Save changes</button><a class="btn secondary" href="{{ url_for('suppliers') }}">Cancel</a></div>
+    </form>
+</section>
+{% endblock %}

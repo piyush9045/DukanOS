@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}AI Assistant{% endblock %}
+{% block content %}
+<div class="ai-page">
+  <div class="ai-heading">
+    <div>
+      <span class="eyebrow">YOUR RETAIL COPILOT</span>
+      <h1>DukanOS AI Assistant</h1>
+      <p>Ask questions about your store. Get answers grounded in your live inventory and sales data.</p>
+    </div>
+    <div class="ai-status"><span></span> AI assistant</div>
+  </div>
+
+  <div class="ai-layout">
+    <section class="ai-chat-card">
+      <div class="ai-chat-top">
+        <div class="ai-avatar">✦</div>
+        <div><strong>DukanOS Intelligence</strong><small>Powered by OpenAI · Store-aware assistant</small></div>
+        <button class="ai-clear" id="clearChat" type="button">New chat ↻</button>
+      </div>
+      <div class="ai-messages" id="messages" aria-live="polite">
+        <div class="message assistant-message">
+          <div class="message-avatar">✦</div>
+          <div class="message-bubble">
+            <strong>Namaste! I'm your DukanOS AI assistant.</strong>
+            <p>I can analyse your store's sales, inventory, low-stock items and expiry alerts. What would you like to know?</p>
+          </div>
+        </div>
+      </div>
+      <div class="ai-compose">
+        <textarea id="messageInput" rows="1" maxlength="1200" placeholder="Ask about your store... e.g. Which products need restocking?"></textarea>
+        <button id="sendButton" type="button" aria-label="Send message">↑</button>
+      </div>
+      <div class="ai-compose-foot"><span>AI can make mistakes. Verify important business decisions.</span><span id="charCount">0 / 1200</span></div>
+    </section>
+
+    <aside class="ai-side">
+      <div class="ai-side-card">
+        <span class="eyebrow">TRY ASKING</span>
+        <h3>Make your next decision smarter.</h3>
+        <button class="prompt-chip" type="button">Which products are low on stock?</button>
+        <button class="prompt-chip" type="button">Summarise this month's sales.</button>
+        <button class="prompt-chip" type="button">Which products are expiring soon?</button>
+        <button class="prompt-chip" type="button">Give me 3 ways to improve my store.</button>
+      </div>
+      <div class="ai-note"><span>✧</span><div><strong>Store-aware answers</strong><p>The assistant receives a limited summary of your current store data for each question. It cannot edit your records.</p></div></div>
+    </aside>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const messagesEl = document.getElementById("messages");
+  const input = document.getElementById("messageInput");
+  const send = document.getElementById("sendButton");
+  const clear = document.getElementById("clearChat");
+  const count = document.getElementById("charCount");
+  let history = [];
+  let busy = false;
+
+  function addMessage(role, text) {
+    const row = document.createElement("div");
+    row.className = "message " + (role === "user" ? "user-message" : "assistant-message");
+    const avatar = document.createElement("div");
+    avatar.className = "message-avatar";
+    avatar.textContent = role === "user" ? "You" : "✦";
+    const bubble = document.createElement("div");
+    bubble.className = "message-bubble";
+    const paragraph = document.createElement("p");
+    paragraph.textContent = text;
+    bubble.appendChild(paragraph);
+    row.append(avatar, bubble);
+    messagesEl.appendChild(row);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    return row;
+  }
+
+  function setBusy(value) {
+    busy = value;
+    send.disabled = value;
+    input.disabled = value;
+    send.textContent = value ? "…" : "↑";
+  }
+
+  async function sendMessage() {
+    const message = input.value.trim();
+    if (!message || busy) return;
+    addMessage("user", message);
+    input.value = "";
+    count.textContent = "0 / 1200";
+    setBusy(true);
+    const waiting = addMessage("assistant", "Thinking through your store data…");
+    try {
+      const response = await fetch("{{ url_for('ai_chat') }}", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({message, history})
+      });
+      const data = await response.json();
+      waiting.remove();
+      if (!response.ok) throw new Error(data.error || "Something went wrong.");
+      addMessage("assistant", data.reply);
+      history.push({role: "user", content: message}, {role: "assistant", content: data.reply});
+      history = history.slice(-8);
+    } catch (error) {
+      waiting.remove();
+      addMessage("assistant", error.message || "Unable to reach the AI service.");
+    } finally {
+      setBusy(false);
+      input.focus();
+    }
+  }
+
+  send.addEventListener("click", sendMessage);
+  input.addEventListener("input", () => count.textContent = input.value.length + " / 1200");
+  input.addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      sendMessage();
+    }
+  });
+  clear.addEventListener("click", () => {
+    history = [];
+    messagesEl.innerHTML = "";
+    addMessage("assistant", "New chat started. Ask me anything about your store.");
+  });
+  document.querySelectorAll(".prompt-chip").forEach(button => {
+    button.addEventListener("click", () => {
+      input.value = button.textContent.trim();
+      count.textContent = input.value.length + " / 1200";
+      sendMessage();
+    });
+  });
+})();
+</script>
+{% endblock %}

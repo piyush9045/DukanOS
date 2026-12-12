@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block title %}{{ code }} | DukanOS{% endblock %}
+{% block content %}
+<section class="panel error-panel">
+    <span class="eyebrow">DUKANOS WORKSPACE</span>
+    <div class="error-code">{{ code }}</div>
+    <h1>Something needs attention</h1>
+    <p>{{ message }}</p>
+    <a class="btn primary" href="{{ url_for('dashboard') }}">Return to overview</a>
+</section>
+{% endblock %}
